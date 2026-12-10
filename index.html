@@ -132,6 +132,8 @@ th.almacen { color: var(--tinta); min-width: 134px; }
 td.almacen { background: var(--acento-suave); }
 td.almacen input { width: 124px; padding: 7px 9px; font: 600 15px var(--f-cuerpo); border-color: var(--acento); }
 th.conteo { color: var(--tinta); }
+th.mochila { min-width: 140px; }
+td.mochila input { width: 130px; font: 600 14px var(--f-cuerpo); }
 td.conteo input { width: 100px; padding: 6px 8px; font: 600 14px var(--f-cuerpo); border-color: var(--marca); }
 .chip.sobra { background: var(--acento-suave); color: var(--acento); }
 .abrir { border: 0; background: none; color: var(--marca); cursor: pointer; font: 600 13px var(--f-cuerpo); width: 22px; padding: 0; margin-right: 4px; }
@@ -605,7 +607,7 @@ function pintarStock(r, filas) {
     const dias = c.dias ? `<span class="dias">${c.dias === 'cob' ? r.cob : c.dias === 'seg' ? r.seg : r.cob + r.seg} días</span>` : (c.nota ? `<span class="dias">${typeof c.nota === 'function' ? c.nota(r) : c.nota}</span>` : '');
     const sort = estado.orden.col === c.k ? (estado.orden.dir > 0 ? 'ascending' : 'descending') : 'none';
     const titulo = c.k === 'pedir' && estado.tec >= 0 ? 'Falta entregar' : c.t;
-    return `<th class="${c.izq ? 'izq' : ''}${c.k === 'stock' ? ' almacen' : ''}${c.k === 'conteo' ? ' conteo' : ''}" data-k="${c.k}" tabindex="0" aria-sort="${sort}">${titulo}${dias}</th>`;
+    return `<th class="${c.izq ? 'izq' : ''}${c.k === 'stock' ? ' almacen' : ''}${c.k === 'conteo' ? ' conteo' : ''}${c.k === 'mochila' ? ' mochila' : ''}" data-k="${c.k}" tabindex="0" aria-sort="${sort}">${titulo}${dias}</th>`;
   }).join('') + '</tr>';
   if (!filas.length) { tbody.innerHTML = `<tr><td colspan="${columnasStock.length}" class="vacio">${elegidos && !elegidos.size ? 'No hay materiales elegidos: ábrelos con el botón «Materiales».' : 'No hay consumo con estos filtros.'}</td></tr>`; return; }
   const deTec = estado.tec >= 0;
@@ -620,7 +622,7 @@ function pintarStock(r, filas) {
       <td class="izq nom"><div class="matcel"><button class="abrir" type="button" data-abrir="${esc(f.cod)}" aria-expanded="${abierto}" title="Ver cantidades por técnico" aria-label="Ver cantidades por técnico de ${esc(f.nombre)}">${abierto ? '▾' : '▸'}</button><div>${esc(f.nombre)}<span class="cod2">${esc(f.cod)}</span></div></div></td>
       <td class="${f.os ? '' : 'suave'}">${nf0.format(f.os)}</td><td class="${f.consumo ? '' : 'suave'}">${nf0.format(f.consumo)}</td><td>${nf2.format(f.prom)}</td><td>${nf2.format(f.prom9)}</td><td>${nf0.format(f.promSem)}</td><td>${nf0.format(f.promMes)}</td>
       <td>${nf0.format(f.cob)}</td><td>${nf0.format(f.seg)}</td><td class="total">${nf0.format(f.total)}</td>
-      <td>${mochila}</td>
+      <td class="mochila">${mochila}</td>
       <td class="almacen"><input type="number" min="0" step="any" data-cod="${esc(f.cod)}" value="${f.stock ?? ''}" placeholder="—" aria-label="Stock de almacén de ${esc(f.nombre)}"></td>
       <td class="conteo"><input type="number" min="0" step="any" data-conteo="${esc(f.cod)}" value="${f.conteo ?? ''}" placeholder="—" aria-label="Conteo físico de ${esc(f.nombre)}"></td>
       <td>${chipDif(f.dif)}</td>
