@@ -334,7 +334,7 @@ function desdeHoja(filas, nombreArchivo) {
   let saltadas = 0;
   for (let i = iCab + 1; i < filas.length; i++) {
     const f = filas[i];
-    const cod = String(f[c.cod] ?? '').trim();
+    const cod = codigo(f[c.cod]);
     let fe = f[c.fec];
     if (typeof fe === 'string') fe = serialDeTexto(fe);
     if (fe instanceof Date) fe = fe.getTime() / 86400000 + 25569;
@@ -415,6 +415,43 @@ function llenarFiltros() {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const techoSeguro = x => Math.max(0, Math.ceil(x - 1e-9));
 const claveStock = cod => 'ALMACEN|' + cod;
+
+/* Los códigos de material se manejan siempre en mayúsculas: "eqi001.653.1752" y "EQI001.653.1752" son el mismo */
+const codigo = s => String(s ?? '').trim().toUpperCase();
+function unificarMapa(obj, prefijo = '') {   // une claves que solo cambian en mayúsculas; los números se suman
+  const r = {};
+  for (const [k, v] of Object.entries(obj || {})) {
+    const nk = prefijo && k.startsWith(prefijo) ? prefijo + codigo(k.slice(prefijo.length)) : codigo(k);
+    r[nk] = typeof v === 'number' ? (r[nk] || 0) + v : (r[nk] ?? v);
+  }
+  return r;
+}
+function unificarAcumulado(d) {   // Parte Diario guardado: une materiales repetidos y corrige filas y claves
+  if (!d || !Array.isArray(d.materiales)) return false;
+  if (d.materiales.every(([c]) => c === codigo(c))) return false;
+  const pos = new Map(), mats = [], nuevoIdx = [];
+  d.materiales.forEach(([c, n], i) => {
+    const k = codigo(c);
+    if (!pos.has(k)) { pos.set(k, mats.length); mats.push([k, n]); }
+    else if (c === k && n) mats[pos.get(k)][1] = n;   // prefiere el nombre del código que ya venía en mayúsculas
+    nuevoIdx[i] = pos.get(k);
+  });
+  d.materiales = mats;
+  d.filas.forEach(f => { f[1] = nuevoIdx[f[1]]; });
+  if (Array.isArray(d.claves)) d.claves = d.claves.map(k => { const p = k.split('|'); if (p.length > 2) p[2] = codigo(p[2]); return p.join('|'); });
+  return true;
+}
+function unificarCodigosGuardados() {   // mochilas, almacén, conteo y filtro de materiales ya guardados
+  stockActual = unificarMapa(stockActual, 'ALMACEN|'); guardar('consumo.stock', stockActual);
+  conteo = unificarMapa(conteo); guardar('consumo.conteo', conteo);
+  if (mochilas && mochilas.tec) {
+    for (const t of Object.values(mochilas.tec)) t.mat = unificarMapa(t.mat);
+    mochilas.nombres = unificarMapa(mochilas.nombres);
+    guardar('consumo.mochilas', mochilas);
+  }
+  if (infoAlmacen && infoAlmacen.nombres) { infoAlmacen.nombres = unificarMapa(infoAlmacen.nombres); guardar('consumo.almacen.info', infoAlmacen); }
+  if (elegidos) { elegidos = new Set([...elegidos].map(codigo)); guardarElegidos(); }
+}
 
 /* Mochila del filtro actual: la del técnico elegido o la suma de todas las mochilas. */
 function mochilaDe(cod) {
@@ -826,7 +863,7 @@ function desdeStock(filas, nombreArchivo) {
                 cargado: new Date().toLocaleString('es-PE'), tec: {}, nombres: {} };
   let n = 0;
   for (let i = iCab + 1; i < filas.length; i++) {
-    const f = filas[i], nombre = String(f[c.tec] ?? '').trim(), cod = String(f[c.cod] ?? '').trim();
+    const f = filas[i], nombre = String(f[c.tec] ?? '').trim(), cod = codigo(f[c.cod]);
     if (!nombre || !cod) continue;
     const kt = claveTec(nombre);
     const t = res.tec[kt] || (res.tec[kt] = { nombre, mat: {} });
@@ -864,7 +901,7 @@ function desdeAlmacen(filas, nombreArchivo) {
   const stock = {}, nombres = {};
   let n = 0;
   for (let i = iCab + 1; i < filas.length; i++) {
-    const f = filas[i], cod = String(f[cCod] ?? '').trim(), v = parseFloat(f[cSal]);
+    const f = filas[i], cod = codigo(f[cCod]), v = parseFloat(f[cSal]);
     if (!cod || !isFinite(v)) continue;
     stock[cod] = Math.round(((stock[cod] || 0) + v) * 1000) / 1000;
     if (cDesc >= 0 && !nombres[cod]) nombres[cod] = String(f[cDesc] ?? '').trim();
@@ -1163,7 +1200,9 @@ $('btnCopiar').addEventListener('click', async () => {
 (function inicio() {
   try { localStorage.removeItem('consumo.data'); } catch (e) {}   // formato anterior, sin claves
   pintarEstadoAlmacen();
+  unificarCodigosGuardados();
   const guardada = leer(CLAVE_DATA, null);
+  if (guardada && unificarAcumulado(guardada)) guardar(CLAVE_DATA, guardada);
   if (guardada && guardada.filas && guardada.claves && guardada.filas.length === guardada.claves.length) acumulado = guardada;
   else if (DATOS_INCLUIDOS) acumulado = fusionar(null, { ...DATOS_INCLUIDOS, origen: (DATOS_INCLUIDOS.origen || 'Parte Diario') + ' (data incluida)' }).d;
   if (acumulado) {
